@@ -1,0 +1,1327 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Katalog Digital QR - Kedai Nusantara</title>
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Font Inter -->
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap" rel="stylesheet" />
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Library QR Code Sungguhan (qrcodejs) -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+  <script>
+    tailwind.config = {
+      theme: {
+        extend: {
+          fontFamily: { sans: ['Inter', 'sans-serif'] },
+          colors: {
+            brand: {
+              red: '#FE2C55',
+              redDark: '#E02448',
+              cyan: '#25F4EE',
+              dark: '#161823',
+              gray: '#F5F5F7',
+            }
+          }
+        }
+      }
+    };
+  </script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      background-color: #F5F5F7;
+      color: #161823;
+      -webkit-tap-highlight-color: transparent;
+    }
+    /* Sembunyikan scrollbar di bar kategori tapi tetap bisa di-scroll */
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    /* Batasi judul produk maksimal 2 baris */
+    .line-clamp-2 {
+      display: -webkit-box;
+      -webkit-line-clamp: 2;
+      -webkit-box-orient: vertical;
+      overflow: hidden;
+    }
+    /* Animasi halus untuk modal/bottom sheet */
+    @keyframes slideUp {
+      from { transform: translateY(100%); opacity: 0.7; }
+      to { transform: translateY(0); opacity: 1; }
+    }
+    @keyframes fadeIn {
+      from { opacity: 0; transform: scale(0.96); }
+      to { opacity: 1; transform: scale(1); }
+    }
+    .animate-slide-up {
+      animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+    .animate-fade-in {
+      animation: fadeIn 0.2s ease-out;
+    }
+    /* Pastikan canvas/img QR Code selalu rapi */
+    #qrcode-container img,
+    #qrcode-container canvas {
+      margin: 0 auto;
+      border-radius: 12px;
+      border: 6px solid #ffffff;
+      box-shadow: 0 4px 20px rgba(0, 0, 0, 0.08);
+    }
+  </style>
+</head>
+<body class="pb-24">
+
+  <!-- ==================== HEADER TOKO & PENCARIAN ==================== -->
+  <header class="sticky top-0 z-30 bg-white/95 backdrop-blur-md border-b border-gray-200/80 shadow-sm">
+    <div class="max-w-5xl mx-auto px-3 sm:px-4 pt-3 pb-2">
+      <!-- Baris Atas: Profil Toko + Aksi -->
+      <div class="flex items-center justify-between gap-2 mb-2.5">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <!-- Logo Toko -->
+          <div class="w-10 h-10 rounded-full bg-brand-dark text-white flex items-center justify-center font-extrabold text-base shrink-0 shadow-sm relative">
+            KN
+            <span class="absolute -bottom-0.5 -right-0.5 w-3.5 h-3.5 bg-green-500 border-2 border-white rounded-full"></span>
+          </div>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1">
+              <h1 class="font-bold text-sm sm:text-base text-brand-dark truncate">Kedai Nusantara Official</h1>
+              <span class="inline-flex items-center justify-center w-4 h-4 rounded-full bg-blue-500 text-white shrink-0" title="Toko Aktif">
+                <i data-lucide="check" class="w-2.5 h-2.5 stroke-[3]"></i>
+              </span>
+            </div>
+            <p class="text-[11px] text-gray-500 flex items-center gap-1 truncate">
+              <i data-lucide="star" class="w-3 h-3 text-amber-400 fill-amber-400"></i>
+              <span class="font-semibold text-gray-700">4.9</span>
+              <span>•</span>
+              <span id="total-produk-label">12 Produk</span>
+              <span>•</span>
+              <span class="text-green-600 font-medium">Buka</span>
+            </p>
+          </div>
+        </div>
+
+        <!-- Tombol Aksi Header: Tambah Produk & QR Code -->
+        <div class="flex items-center gap-1.5 shrink-0">
+          <button
+            onclick="openAddProductModal()"
+            class="flex items-center gap-1 px-2.5 py-2 rounded-xl bg-gray-100 hover:bg-gray-200 text-brand-dark text-xs font-semibold transition active:scale-95"
+            title="Tambah Produk Baru"
+          >
+            <i data-lucide="plus" class="w-4 h-4"></i>
+            <span class="hidden sm:inline">Tambah</span>
+          </button>
+
+          <button
+            onclick="openQRModal()"
+            class="flex items-center gap-1.5 px-3 py-2 rounded-xl bg-brand-red hover:bg-brand-redDark text-white text-xs font-bold shadow-sm transition active:scale-95"
+            title="Tampilkan & Unduh QR Code Katalog"
+          >
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+            <span>QR Katalog</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Baris Pencarian -->
+      <div class="relative flex items-center">
+        <i data-lucide="search" class="w-4 h-4 text-gray-400 absolute left-3 pointer-events-none"></i>
+        <input
+          id="search-input"
+          type="text"
+          placeholder="Cari menu, minuman, camilan, atau promo..."
+          class="w-full pl-9 pr-9 py-2 bg-gray-100 focus:bg-white border border-transparent focus:border-brand-red rounded-full text-sm outline-none transition"
+        />
+        <button
+          id="clear-search-btn"
+          onclick="clearSearch()"
+          class="hidden absolute right-2.5 p-1 text-gray-400 hover:text-gray-700 rounded-full"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== NAVIGASI TAB KATEGORI TERPISAH ==================== -->
+    <nav class="max-w-5xl mx-auto px-3 sm:px-4 border-t border-gray-100">
+      <div id="category-tabs" class="flex items-center gap-1 overflow-x-auto no-scrollbar py-1">
+        <!-- Tab dirender oleh JavaScript -->
+      </div>
+    </nav>
+  </header>
+
+  <!-- ==================== BANNER PROMO RINGKAS ==================== -->
+  <section class="max-w-5xl mx-auto px-3 sm:px-4 mt-3">
+    <div class="bg-gradient-to-r from-brand-dark via-gray-900 to-brand-red rounded-2xl p-3.5 sm:p-4 text-white flex items-center justify-between gap-3 shadow-sm overflow-hidden relative">
+      <div class="relative z-10">
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full bg-white/20 text-[10px] font-bold uppercase tracking-wider mb-1">
+          <i data-lucide="zap" class="w-3 h-3 text-amber-300 fill-amber-300"></i>
+          Katalog Digital Tanpa Modal
+        </span>
+        <h2 class="text-sm sm:text-base font-extrabold leading-snug">Scan QR, Pilih Menu, Langsung Pesan!</h2>
+        <p class="text-[11px] sm:text-xs text-white/80 mt-0.5">Ketuk produk untuk lihat detail & pilih varian. Klik <strong>QR Katalog</strong> di atas untuk membagikan.</p>
+      </div>
+      <div class="hidden sm:flex w-16 h-16 rounded-2xl bg-white/10 backdrop-blur items-center justify-center shrink-0">
+        <i data-lucide="shopping-bag" class="w-8 h-8 text-white"></i>
+      </div>
+    </div>
+  </section>
+
+  <!-- ==================== INFO HALAMAN KATEGORI AKTIF ==================== -->
+  <main class="max-w-5xl mx-auto px-3 sm:px-4 mt-3.5">
+    <div class="flex items-center justify-between mb-2.5">
+      <div class="flex items-center gap-2">
+        <h3 id="active-category-title" class="font-bold text-sm sm:text-base text-brand-dark">Semua Produk</h3>
+        <span id="active-category-count" class="text-[11px] font-semibold bg-gray-200 text-gray-700 px-2 py-0.5 rounded-full">0 item</span>
+      </div>
+      <div class="flex items-center gap-1.5 text-xs">
+        <span class="text-gray-500 hidden sm:inline">Urutkan:</span>
+        <select
+          id="sort-select"
+          class="bg-white border border-gray-200 rounded-lg px-2 py-1 text-xs font-medium text-gray-700 outline-none focus:border-brand-red"
+        >
+          <option value="popular">Terlaris</option>
+          <option value="price-asc">Harga Termurah</option>
+          <option value="price-desc">Harga Termahal</option>
+          <option value="rating">Rating Tertinggi</option>
+        </select>
+      </div>
+    </div>
+
+    <!-- ==================== GRID PRODUK GAYA TIKTOK SHOP ==================== -->
+    <div
+      id="product-grid"
+      class="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 gap-2.5 sm:gap-3"
+    >
+      <!-- Kartu produk dirender oleh JavaScript -->
+    </div>
+
+    <!-- State Kosong Jika Pencarian Tidak Ditemukan -->
+    <div id="empty-state" class="hidden py-14 text-center">
+      <div class="w-14 h-14 mx-auto rounded-full bg-gray-200 flex items-center justify-center mb-3">
+        <i data-lucide="search-x" class="w-7 h-7 text-gray-400"></i>
+      </div>
+      <p class="font-bold text-gray-700 text-sm">Produk tidak ditemukan</p>
+      <p class="text-xs text-gray-500 mt-1">Coba gunakan kata kunci lain atau pilih tab kategori berbeda.</p>
+      <button
+        onclick="resetFilters()"
+        class="mt-3 px-4 py-2 bg-brand-red text-white text-xs font-semibold rounded-full hover:bg-brand-redDark transition"
+      >
+        Tampilkan Semua Produk
+      </button>
+    </div>
+  </main>
+
+  <!-- ==================== KERANJANG BELANJA FLOATING (POJOK BAWAH) ==================== -->
+  <div id="floating-cart-bar" class="fixed bottom-4 left-0 right-0 z-30 px-3 sm:px-4 pointer-events-none">
+    <div class="max-w-md mx-auto pointer-events-auto">
+      <button
+        onclick="openCartModal()"
+        class="w-full bg-brand-dark hover:bg-black text-white rounded-2xl px-4 py-3 shadow-xl flex items-center justify-between transition active:scale-[0.98] border border-white/10"
+      >
+        <div class="flex items-center gap-3">
+          <div class="relative">
+            <div class="w-9 h-9 rounded-xl bg-brand-red flex items-center justify-center">
+              <i data-lucide="shopping-cart" class="w-4 h-4 text-white"></i>
+            </div>
+            <span
+              id="cart-badge-count"
+              class="absolute -top-1.5 -right-1.5 min-w-[20px] h-5 px-1 rounded-full bg-white text-brand-red text-[11px] font-extrabold flex items-center justify-center shadow"
+            >0</span>
+          </div>
+          <div class="text-left">
+            <p class="text-[11px] text-gray-300 leading-none">Ringkasan Pesanan</p>
+            <p id="cart-total-price" class="text-sm font-extrabold leading-tight mt-0.5">Rp0</p>
+          </div>
+        </div>
+        <div class="flex items-center gap-1 text-xs font-bold bg-white/15 px-3 py-1.5 rounded-xl">
+          <span>Lihat</span>
+          <i data-lucide="chevron-right" class="w-4 h-4"></i>
+        </div>
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 1: DETAIL PRODUK ==================== -->
+  <div id="product-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px]">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl max-h-[90vh] overflow-y-auto animate-slide-up shadow-2xl">
+      <!-- Gambar Hero Produk -->
+      <div id="modal-product-hero" class="relative h-56 flex items-center justify-center text-white">
+        <button
+          onclick="closeModal('product-modal')"
+          class="absolute top-3 right-3 w-8 h-8 rounded-full bg-black/40 hover:bg-black/60 text-white flex items-center justify-center backdrop-blur-sm transition"
+        >
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+        <div id="modal-product-emoji" class="text-7xl select-none drop-shadow-lg"></div>
+        <span id="modal-product-badge" class="hidden absolute bottom-3 left-3 px-2.5 py-1 rounded-lg bg-brand-red text-white text-[11px] font-bold shadow"></span>
+      </div>
+
+      <div class="p-4 sm:p-5">
+        <!-- Harga & Terjual -->
+        <div class="flex items-baseline justify-between gap-2">
+          <div class="flex items-baseline gap-2">
+            <span id="modal-product-price" class="text-2xl font-extrabold text-brand-red">Rp0</span>
+            <span id="modal-product-original-price" class="text-sm text-gray-400 line-through"></span>
+          </div>
+          <span id="modal-product-sold" class="text-xs text-gray-500 font-medium"></span>
+        </div>
+
+        <!-- Judul & Rating -->
+        <h2 id="modal-product-title" class="text-base sm:text-lg font-bold text-brand-dark mt-1.5 leading-snug"></h2>
+        <div class="flex items-center gap-1.5 mt-1 text-xs text-gray-600">
+          <i data-lucide="star" class="w-3.5 h-3.5 text-amber-400 fill-amber-400"></i>
+          <span id="modal-product-rating" class="font-bold text-gray-800"></span>
+          <span>•</span>
+          <span id="modal-product-category" class="px-2 py-0.5 bg-gray-100 rounded-md font-medium"></span>
+        </div>
+
+        <!-- Deskripsi -->
+        <div class="mt-3.5 pt-3.5 border-t border-gray-100">
+          <p class="text-xs font-bold text-gray-800 mb-1">Deskripsi Menu</p>
+          <p id="modal-product-desc" class="text-xs sm:text-sm text-gray-600 leading-relaxed"></p>
+        </div>
+
+        <!-- Pilihan Varian -->
+        <div class="mt-4">
+          <p class="text-xs font-bold text-gray-800 mb-2">Pilih Varian</p>
+          <div id="modal-product-variants" class="flex flex-wrap gap-2">
+            <!-- Tombol varian dirender JS -->
+          </div>
+        </div>
+
+        <!-- Tombol Tambah ke Keranjang -->
+        <div class="mt-5 pt-3 border-t border-gray-100 flex items-center gap-2">
+          <button
+            onclick="addToCartFromModal()"
+            class="flex-1 py-3 rounded-xl bg-brand-red hover:bg-brand-redDark text-white font-bold text-sm shadow-md transition active:scale-[0.98] flex items-center justify-center gap-2"
+          >
+            <i data-lucide="plus-circle" class="w-4 h-4"></i>
+            <span>Tambah ke Keranjang</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 2: KERANJANG BELANJA ==================== -->
+  <div id="cart-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px]">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl max-h-[85vh] flex flex-col animate-slide-up shadow-2xl">
+      <!-- Header Modal Keranjang -->
+      <div class="p-4 border-b border-gray-100 flex items-center justify-between">
+        <div>
+          <h3 class="font-bold text-base text-brand-dark">Keranjang Pesanan</h3>
+          <p class="text-[11px] text-gray-500">Periksa kembali menu pilihanmu</p>
+        </div>
+        <button
+          onclick="closeModal('cart-modal')"
+          class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Isi Keranjang -->
+      <div id="cart-items-container" class="p-4 overflow-y-auto flex-1 space-y-3">
+        <!-- Item dirender JS -->
+      </div>
+
+      <!-- Footer Checkout -->
+      <div class="p-4 border-t border-gray-100 bg-gray-50 sm:rounded-b-3xl">
+        <div class="flex items-center justify-between mb-3">
+          <span class="text-xs text-gray-600 font-medium">Total Pembayaran</span>
+          <span id="cart-modal-total" class="text-lg font-extrabold text-brand-red">Rp0</span>
+        </div>
+        <div class="flex items-center gap-2">
+          <button
+            onclick="clearCart()"
+            class="px-3.5 py-3 rounded-xl border border-gray-300 bg-white hover:bg-gray-100 text-xs font-semibold text-gray-700 transition"
+          >
+            Kosongkan
+          </button>
+          <button
+            onclick="copyOrderSummary()"
+            class="flex-1 py-3 rounded-xl bg-brand-red hover:bg-brand-redDark text-white text-sm font-bold shadow transition flex items-center justify-center gap-1.5"
+          >
+            <i data-lucide="copy" class="w-4 h-4"></i>
+            <span>Salin Ringkasan Pesanan</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 3: QR CODE KATALOG SUNGGUHAN ==================== -->
+  <div id="qr-modal" class="fixed inset-0 z-50 hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4">
+    <div class="bg-white w-full max-w-sm rounded-3xl overflow-hidden animate-fade-in shadow-2xl">
+      <!-- Header Modal QR -->
+      <div class="bg-brand-dark text-white p-4 flex items-center justify-between">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-brand-red flex items-center justify-center">
+            <i data-lucide="qr-code" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h3 class="font-bold text-sm">QR Code Katalog Sungguhan</h3>
+            <p class="text-[11px] text-gray-300">Siap di-scan kamera HP & dicetak</p>
+          </div>
+        </div>
+        <button
+          onclick="closeModal('qr-modal')"
+          class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 flex items-center justify-center transition"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="p-5">
+        <!-- Area QR Code -->
+        <div class="bg-gray-50 border border-dashed border-gray-300 rounded-2xl p-4 text-center">
+          <div id="qrcode-container" class="flex items-center justify-center min-h-[192px]"></div>
+          <p class="text-xs font-bold text-brand-dark mt-3">Scan untuk Membuka Menu Digital</p>
+          <p id="qr-url-preview" class="text-[10px] text-gray-500 mt-0.5 break-all line-clamp-2"></p>
+        </div>
+
+        <!-- Input URL Custom -->
+        <div class="mt-4">
+          <label for="qr-url-input" class="block text-xs font-bold text-gray-700 mb-1">
+            Alamat Link (URL) Tujuan QR
+          </label>
+          <div class="flex gap-1.5">
+            <input
+              id="qr-url-input"
+              type="url"
+              placeholder="https://tokokamu.com/menu"
+              class="flex-1 px-3 py-2 text-xs bg-gray-100 focus:bg-white border border-gray-200 focus:border-brand-red rounded-xl outline-none"
+            />
+            <button
+              onclick="generateQRCode()"
+              class="px-3 py-2 bg-brand-dark hover:bg-black text-white text-xs font-semibold rounded-xl transition shrink-0"
+            >
+              Perbarui
+            </button>
+          </div>
+          <p class="text-[10px] text-gray-400 mt-1">
+            Otomatis terisi link halaman ini. Kamu juga bisa menggantinya dengan link katalog online-mu (mis. Netlify/Vercel/GitHub Pages).
+          </p>
+        </div>
+
+        <!-- Tombol Unduh PNG & Salin Link -->
+        <div class="mt-4 grid grid-cols-2 gap-2">
+          <button
+            onclick="downloadQRCode()"
+            class="py-2.5 px-3 rounded-xl bg-brand-red hover:bg-brand-redDark text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm transition active:scale-95"
+          >
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>Unduh PNG</span>
+          </button>
+          <button
+            onclick="copyQRLink()"
+            class="py-2.5 px-3 rounded-xl bg-gray-100 hover:bg-gray-200 text-brand-dark text-xs font-bold flex items-center justify-center gap-1.5 transition active:scale-95"
+          >
+            <i data-lucide="link" class="w-4 h-4"></i>
+            <span>Salin Link</span>
+          </button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL 4: TAMBAH PRODUK BARU (LOCALSTORAGE) ==================== -->
+  <div id="add-product-modal" class="fixed inset-0 z-50 hidden items-end sm:items-center justify-center bg-black/60 backdrop-blur-[2px]">
+    <div class="bg-white w-full sm:max-w-md sm:rounded-3xl rounded-t-3xl max-h-[90vh] overflow-y-auto animate-slide-up shadow-2xl">
+      <div class="p-4 border-b border-gray-100 flex items-center justify-between sticky top-0 bg-white z-10">
+        <div>
+          <h3 class="font-bold text-base text-brand-dark">Tambah Produk ke Katalog</h3>
+          <p class="text-[11px] text-gray-500">Tersimpan otomatis di perangkatmu (localStorage)</p>
+        </div>
+        <button
+          onclick="closeModal('add-product-modal')"
+          class="w-8 h-8 rounded-full bg-gray-100 hover:bg-gray-200 flex items-center justify-center"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="add-product-form" onsubmit="handleAddProduct(event)" class="p-4 space-y-3">
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Nama Produk *</label>
+          <input
+            id="new-name"
+            type="text"
+            required
+            placeholder="Contoh: Es Kopi Gula Aren"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white"
+          />
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Kategori *</label>
+            <select
+              id="new-category"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white"
+            >
+              <option value="Makanan">Makanan</option>
+              <option value="Minuman">Minuman</option>
+              <option value="Camilan">Camilan</option>
+              <option value="Paket Hemat">Paket Hemat</option>
+              <option value="Promo">Promo</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Ikon / Emoji</label>
+            <input
+              id="new-emoji"
+              type="text"
+              value="🍜"
+              maxlength="4"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white text-center"
+            />
+          </div>
+        </div>
+
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Harga Jual (Rp) *</label>
+            <input
+              id="new-price"
+              type="number"
+              required
+              min="1000"
+              placeholder="15000"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white"
+            />
+          </div>
+          <div>
+            <label class="block text-xs font-bold text-gray-700 mb-1">Harga Coret (Opsional)</label>
+            <input
+              id="new-original-price"
+              type="number"
+              min="1000"
+              placeholder="20000"
+              class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white"
+            />
+          </div>
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Label Badge (Opsional)</label>
+          <input
+            id="new-badge"
+            type="text"
+            placeholder="Contoh: Terlaris, Baru, Diskon 25%"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Varian (pisahkan dengan koma)</label>
+          <input
+            id="new-variants"
+            type="text"
+            placeholder="Original, Sedang, Pedas"
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white"
+          />
+        </div>
+
+        <div>
+          <label class="block text-xs font-bold text-gray-700 mb-1">Deskripsi Singkat</label>
+          <textarea
+            id="new-desc"
+            rows="2"
+            placeholder="Ceritakan keunggulan produk ini..."
+            class="w-full px-3 py-2 text-sm bg-gray-50 border border-gray-200 rounded-xl outline-none focus:border-brand-red focus:bg-white resize-none"
+          ></textarea>
+        </div>
+
+        <button
+          type="submit"
+          class="w-full py-3 rounded-xl bg-brand-red hover:bg-brand-redDark text-white font-bold text-sm shadow transition active:scale-[0.98]"
+        >
+          Simpan ke Katalog
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== TOAST NOTIFICATION ==================== -->
+  <div id="toast" class="fixed top-20 left-1/2 -translate-x-1/2 z-[60] hidden">
+    <div class="bg-brand-dark text-white text-xs font-semibold px-4 py-2.5 rounded-full shadow-xl flex items-center gap-2 border border-white/10">
+      <i data-lucide="check-circle-2" class="w-4 h-4 text-green-400"></i>
+      <span id="toast-message">Berhasil!</span>
+    </div>
+  </div>
+
+  <!-- ==================== JAVASCRIPT APLIKASI ==================== -->
+  <script>
+    // Kategori tab terpisah
+    const CATEGORIES = ['Semua', 'Makanan', 'Minuman', 'Camilan', 'Paket Hemat', 'Promo'];
+
+    // Palet gradien menarik untuk foto placeholder produk
+    const GRADIENTS = [
+      'from-orange-400 to-rose-500',
+      'from-amber-400 to-orange-500',
+      'from-emerald-400 to-teal-600',
+      'from-sky-400 to-indigo-500',
+      'from-pink-400 to-purple-500',
+      'from-red-500 to-amber-500',
+      'from-cyan-500 to-blue-600',
+      'from-lime-500 to-emerald-600'
+    ];
+
+    // Data produk awal (bawaan)
+    const DEFAULT_PRODUCTS = [
+      {
+        id: 1,
+        name: 'Nasi Goreng Kampung Spesial Telur & Sate',
+        category: 'Makanan',
+        price: 22000,
+        originalPrice: 28000,
+        rating: 4.9,
+        sold: 1420,
+        badge: 'Terlaris',
+        emoji: '🍛',
+        gradient: 'from-orange-400 to-rose-500',
+        variants: ['Tidak Pedas', 'Sedang', 'Pedas Nampol'],
+        desc: 'Nasi goreng racikan bumbu tradisional khas dengan telur mata sapi, kerupuk renyah, acar segar, dan 2 tusuk sate ayam.'
+      },
+      {
+        id: 2,
+        name: 'Es Kopi Susu Gula Aren Creamy 250ml',
+        category: 'Minuman',
+        price: 15000,
+        originalPrice: 20000,
+        rating: 4.9,
+        sold: 2380,
+        badge: 'Diskon 25%',
+        emoji: '🧋',
+        gradient: 'from-amber-500 to-orange-700',
+        variants: ['Normal Sugar', 'Less Sugar', 'Extra Shot'],
+        desc: 'Espresso house blend pilihan dipadukan dengan susu segar creamy dan gula aren organik asli.'
+      },
+      {
+        id: 3,
+        name: 'Ayam Geprek Sambal Matah + Nasi Hangat',
+        category: 'Makanan',
+        price: 18000,
+        originalPrice: 24000,
+        rating: 4.8,
+        sold: 980,
+        badge: 'Favorit',
+        emoji: '🍗',
+        gradient: 'from-red-500 to-orange-500',
+        variants: ['Level 1', 'Level 3', 'Level 5'],
+        desc: 'Ayam krispi bagian paha/dada yang digeprek hangat dengan siraman sambal matah segar khas Bali.'
+      },
+      {
+        id: 4,
+        name: 'Dimsum Ayam Udang Isi 6 + Saus Chili Oil',
+        category: 'Camilan',
+        price: 16000,
+        originalPrice: 22000,
+        rating: 4.8,
+        sold: 1120,
+        badge: 'Promo',
+        emoji: '🥟',
+        gradient: 'from-rose-400 to-pink-600',
+        variants: ['Original', 'Keju Lumer', 'Mentai'],
+        desc: 'Dimsum lembut buatan sendiri dengan daging ayam dan udang segar, disajikan dengan chili oil pedas gurih.'
+      },
+      {
+        id: 5,
+        name: 'Paket Hemat Berdua (2 Nasi + 2 Es Teh Manis)',
+        category: 'Paket Hemat',
+        price: 38000,
+        originalPrice: 52000,
+        rating: 4.9,
+        sold: 640,
+        badge: 'Hemat 14rb',
+        emoji: '🍱',
+        gradient: 'from-emerald-400 to-teal-600',
+        variants: ['Ayam Geprek', 'Nasi Goreng', 'Mix'],
+        desc: 'Paket kenyang untuk makan bareng teman atau pasangan, sudah termasuk 2 porsi makan berat dan 2 minuman segar.'
+      },
+      {
+        id: 6,
+        name: 'Matcha Latte Premium Uji Jepang (Dingin)',
+        category: 'Minuman',
+        price: 18000,
+        originalPrice: 25000,
+        rating: 4.7,
+        sold: 530,
+        badge: 'Baru',
+        emoji: '🍵',
+        gradient: 'from-lime-500 to-emerald-600',
+        variants: ['Less Sugar', 'Normal Sugar', 'Oat Milk (+5rb)'],
+        desc: 'Bubuk matcha asli beraroma lembut dicampur dengan susu segar dingin. Manisnya pas dan tidak pahit.'
+      },
+      {
+        id: 7,
+        name: 'Pisang Cokelat Lumer Keju Crispy (Isi 8)',
+        category: 'Camilan',
+        price: 12000,
+        originalPrice: 17000,
+        rating: 4.8,
+        sold: 870,
+        badge: 'Terlaris',
+        emoji: '🍌',
+        gradient: 'from-amber-400 to-yellow-600',
+        variants: ['Cokelat Keju', 'Matcha', 'Tiramisu'],
+        desc: 'Pisang kepok manis dibalut kulit lumpia tipis renyah dengan isian cokelat lumer dan taburan keju parut.'
+      },
+      {
+        id: 8,
+        name: 'Mie Tek-Tek Kuah Pedas Manis Spesial',
+        category: 'Makanan',
+        price: 17000,
+        originalPrice: 21000,
+        rating: 4.7,
+        sold: 490,
+        badge: '',
+        emoji: '🍜',
+        gradient: 'from-orange-500 to-red-600',
+        variants: ['Kuah Nyemek', 'Goreng', 'Super Pedas'],
+        desc: 'Mie kuning lembut dimasak dengan telur, sawi, kol, dan bumbu bawang khas abang-abang gerobak.'
+      },
+      {
+        id: 9,
+        name: 'Flash Sale: 3 Cup Es Lemon Tea Segar',
+        category: 'Promo',
+        price: 15000,
+        originalPrice: 30000,
+        rating: 4.9,
+        sold: 1850,
+        badge: 'Diskon 50%',
+        emoji: '🍋',
+        gradient: 'from-yellow-400 to-orange-500',
+        variants: ['Less Ice', 'Normal Ice'],
+        desc: 'Promo spesial hemat 50%! Dapatkan 3 cup Es Lemon Tea segar langsung untuk menemani harimu.'
+      },
+      {
+        id: 10,
+        name: 'Paket Nongkrong (Dimsum + Kentang + 2 Kopi)',
+        category: 'Paket Hemat',
+        price: 45000,
+        originalPrice: 62000,
+        rating: 4.9,
+        sold: 410,
+        badge: 'Best Value',
+        emoji: '🍟',
+        gradient: 'from-indigo-500 to-purple-600',
+        variants: ['Kopi Susu', 'Cokelat Dingin', 'Matcha'],
+        desc: 'Pilihan tepat untuk santai sore. Termasuk 1 porsi dimsum, 1 kentang goreng krispi, dan 2 cup minuman.'
+      },
+      {
+        id: 11,
+        name: 'Promo Gajian: Buy 1 Get 1 Rice Bowl Beef',
+        category: 'Promo',
+        price: 29000,
+        originalPrice: 54000,
+        rating: 4.9,
+        sold: 760,
+        badge: 'Buy 1 Get 1',
+        emoji: '🥩',
+        gradient: 'from-brand-red to-rose-700',
+        variants: ['Teriyaki', 'Blackpepper', 'Sambal Korek'],
+        desc: 'Beli 1 gratis 1! Daging sapi slice empuk dengan saus pilihan di atas nasi pulen hangat.'
+      },
+      {
+        id: 12,
+        name: 'Cireng Bumbu Rujak Krispi Isi 10',
+        category: 'Camilan',
+        price: 10000,
+        originalPrice: 14000,
+        rating: 4.8,
+        sold: 1320,
+        badge: 'Murah Meriah',
+        emoji: '🥠',
+        gradient: 'from-cyan-500 to-blue-600',
+        variants: ['Sambal Pedas', 'Sambal Sedang'],
+        desc: 'Cireng goreng dadakan garing di luar, kenyal di dalam, dicocol dengan bumbu rujak asam manis pedas.'
+      }
+    ];
+
+    // State Aplikasi
+    const STORAGE_KEY_PRODUCTS = 'katalog_qr_products_v1';
+    const STORAGE_KEY_CART = 'katalog_qr_cart_v1';
+
+    let products = [];
+    let cart = [];
+    let activeCategory = 'Semua';
+    let searchQuery = '';
+    let sortBy = 'popular';
+    let selectedProduct = null;
+    let selectedVariant = '';
+    let qrCodeInstance = null;
+
+    // ==================== INISIALISASI ====================
+    document.addEventListener('DOMContentLoaded', () => {
+      loadData();
+      renderCategoryTabs();
+      renderProducts();
+      updateCartUI();
+
+      // Event listener pencarian
+      const searchInput = document.getElementById('search-input');
+      searchInput.addEventListener('input', (e) => {
+        searchQuery = e.target.value.trim().toLowerCase();
+        document.getElementById('clear-search-btn').classList.toggle('hidden', !searchQuery);
+        renderProducts();
+      });
+
+      // Event listener urutkan
+      document.getElementById('sort-select').addEventListener('change', (e) => {
+        sortBy = e.target.value;
+        renderProducts();
+      });
+
+      // Tutup modal saat klik area backdrop
+      ['product-modal', 'cart-modal', 'qr-modal', 'add-product-modal'].forEach((id) => {
+        document.getElementById(id).addEventListener('click', (e) => {
+          if (e.target.id === id) closeModal(id);
+        });
+      });
+
+      lucide.createIcons();
+    });
+
+    function loadData() {
+      try {
+        const savedProducts = localStorage.getItem(STORAGE_KEY_PRODUCTS);
+        products = savedProducts ? JSON.parse(savedProducts) : [...DEFAULT_PRODUCTS];
+        const savedCart = localStorage.getItem(STORAGE_KEY_CART);
+        cart = savedCart ? JSON.parse(savedCart) : [];
+      } catch (e) {
+        products = [...DEFAULT_PRODUCTS];
+        cart = [];
+      }
+    }
+
+    function saveProducts() {
+      try {
+        localStorage.setItem(STORAGE_KEY_PRODUCTS, JSON.stringify(products));
+      } catch (e) {}
+    }
+
+    function saveCart() {
+      try {
+        localStorage.setItem(STORAGE_KEY_CART, JSON.stringify(cart));
+      } catch (e) {}
+    }
+
+    // Format Rupiah
+    function formatRupiah(num) {
+      return 'Rp' + Number(num || 0).toLocaleString('id-ID');
+    }
+
+    // Hitung persen diskon
+    function getDiscountPercent(price, originalPrice) {
+      if (!originalPrice || originalPrice <= price) return 0;
+      return Math.round(((originalPrice - price) / originalPrice) * 100);
+    }
+
+    // Format angka terjual (mis. 1420 -> 1,4rb)
+    function formatSold(sold) {
+      if (sold >= 1000) {
+        return (sold / 1000).toFixed(1).replace('.', ',') + 'rb+';
+      }
+      return sold;
+    }
+
+    // ==================== RENDER TAB KATEGORI ====================
+    function renderCategoryTabs() {
+      const container = document.getElementById('category-tabs');
+      container.innerHTML = CATEGORIES.map((cat) => {
+        const isActive = cat === activeCategory;
+        return `
+          <button
+            onclick="selectCategory('${cat}')"
+            class="relative px-3 py-2 text-xs sm:text-sm whitespace-nowrap transition shrink-0 ${
+              isActive ? 'font-extrabold text-brand-dark' : 'font-medium text-gray-500 hover:text-gray-800'
+            }"
+          >
+            ${cat}
+            ${isActive ? '<span class="absolute bottom-0 left-3 right-3 h-[2.5px] bg-brand-red rounded-full"></span>' : ''}
+          </button>
+        `;
+      }).join('');
+    }
+
+    function selectCategory(cat) {
+      activeCategory = cat;
+      renderCategoryTabs();
+      renderProducts();
+    }
+
+    function clearSearch() {
+      searchQuery = '';
+      document.getElementById('search-input').value = '';
+      document.getElementById('clear-search-btn').classList.add('hidden');
+      renderProducts();
+    }
+
+    function resetFilters() {
+      activeCategory = 'Semua';
+      clearSearch();
+      renderCategoryTabs();
+      renderProducts();
+    }
+
+    // ==================== RENDER GRID PRODUK ====================
+    function renderProducts() {
+      document.getElementById('total-produk-label').textContent = `${products.length} Produk`;
+
+      let filtered = products.filter((p) => {
+        const matchCat = activeCategory === 'Semua' || p.category === activeCategory;
+        const matchSearch =
+          !searchQuery ||
+          p.name.toLowerCase().includes(searchQuery) ||
+          p.category.toLowerCase().includes(searchQuery) ||
+          (p.desc && p.desc.toLowerCase().includes(searchQuery));
+        return matchCat && matchSearch;
+      });
+
+      // Urutkan produk
+      if (sortBy === 'popular') filtered.sort((a, b) => b.sold - a.sold);
+      if (sortBy === 'price-asc') filtered.sort((a, b) => a.price - b.price);
+      if (sortBy === 'price-desc') filtered.sort((a, b) => b.price - a.price);
+      if (sortBy === 'rating') filtered.sort((a, b) => b.rating - a.rating);
+
+      document.getElementById('active-category-title').textContent =
+        activeCategory === 'Semua' ? 'Semua Produk' : activeCategory;
+      document.getElementById('active-category-count').textContent = `${filtered.length} item`;
+
+      const grid = document.getElementById('product-grid');
+      const emptyState = document.getElementById('empty-state');
+
+      if (filtered.length === 0) {
+        grid.innerHTML = '';
+        emptyState.classList.remove('hidden');
+        lucide.createIcons();
+        return;
+      }
+
+      emptyState.classList.add('hidden');
+
+      grid.innerHTML = filtered
+        .map((p) => {
+          const disc = getDiscountPercent(p.price, p.originalPrice);
+          return `
+            <article
+              onclick="openProductModal(${p.id})"
+              class="bg-white rounded-2xl overflow-hidden border border-gray-100 shadow-sm hover:shadow-md transition cursor-pointer flex flex-col group active:scale-[0.98]"
+            >
+              <!-- Area Foto Placeholder -->
+              <div class="relative aspect-square bg-gradient-to-br ${p.gradient || 'from-gray-700 to-gray-900'} flex items-center justify-center overflow-hidden">
+                <span class="text-5xl sm:text-6xl select-none group-hover:scale-110 transition duration-300 drop-shadow-md">${p.emoji || '🛍️'}</span>
+
+                <!-- Badge Promo / Terlaris -->
+                ${
+                  p.badge
+                    ? `<span class="absolute top-2 left-2 px-2 py-0.5 rounded-md bg-brand-red text-white text-[10px] font-bold shadow-sm">${p.badge}</span>`
+                    : ''
+                }
+
+                <!-- Persen Diskon -->
+                ${
+                  disc > 0
+                    ? `<span class="absolute top-2 right-2 px-1.5 py-0.5 rounded-md bg-black/55 backdrop-blur-sm text-amber-300 text-[10px] font-extrabold">-${disc}%</span>`
+                    : ''
+                }
+              </div>
+
+              <!-- Info Produk Padat Gaya TikTok Shop -->
+              <div class="p-2.5 flex flex-col flex-1 justify-between">
+                <div>
+                  <h4 class="text-xs sm:text-[13px] font-semibold text-brand-dark leading-snug line-clamp-2 min-h-[2.4em]">
+                    ${p.name}
+                  </h4>
+
+                  <!-- Harga -->
+                  <div class="mt-1.5 flex items-baseline flex-wrap gap-1.5">
+                    <span class="text-sm sm:text-base font-extrabold text-brand-red">${formatRupiah(p.price)}</span>
+                    ${
+                      p.originalPrice && p.originalPrice > p.price
+                        ? `<span class="text-[10px] sm:text-[11px] text-gray-400 line-through">${formatRupiah(p.originalPrice)}</span>`
+                        : ''
+                    }
+                  </div>
+
+                  <!-- Rating & Terjual -->
+                  <div class="mt-1 flex items-center gap-1 text-[10px] sm:text-[11px] text-gray-500">
+                    <i data-lucide="star" class="w-3 h-3 text-amber-400 fill-amber-400 shrink-0"></i>
+                    <span class="font-semibold text-gray-700">${p.rating}</span>
+                    <span>•</span>
+                    <span>Terjual ${formatSold(p.sold)}</span>
+                  </div>
+                </div>
+
+                <!-- Tombol Aksi Cepat Tambah -->
+                <div class="mt-2.5 pt-2 border-t border-gray-50 flex items-center justify-between gap-1.5">
+                  <span class="text-[10px] font-medium text-gray-400 truncate">${p.category}</span>
+                  <button
+                    onclick="event.stopPropagation(); quickAddToCart(${p.id})"
+                    class="px-2.5 py-1 rounded-lg bg-brand-red/10 hover:bg-brand-red text-brand-red hover:text-white text-[11px] font-bold flex items-center gap-1 transition active:scale-90 shrink-0"
+                    title="Tambah Cepat"
+                  >
+                    <i data-lucide="plus" class="w-3 h-3 stroke-[2.5]"></i>
+                    <span>Beli</span>
+                  </button>
+                </div>
+              </div>
+            </article>
+          `;
+        })
+        .join('');
+
+      lucide.createIcons();
+    }
+
+    // ==================== MODAL DETAIL PRODUK ====================
+    function openProductModal(productId) {
+      const p = products.find((item) => item.id === productId);
+      if (!p) return;
+
+      selectedProduct = p;
+      selectedVariant = p.variants && p.variants.length > 0 ? p.variants[0] : 'Standar';
+
+      const hero = document.getElementById('modal-product-hero');
+      hero.className = `relative h-56 flex items-center justify-center text-white bg-gradient-to-br ${p.gradient || 'from-gray-700 to-gray-900'}`;
+      document.getElementById('modal-product-emoji').textContent = p.emoji || '🛍️';
+
+      const badgeEl = document.getElementById('modal-product-badge');
+      if (p.badge) {
+        badgeEl.textContent = p.badge;
+        badgeEl.classList.remove('hidden');
+      } else {
+        badgeEl.classList.add('hidden');
+      }
+
+      document.getElementById('modal-product-price').textContent = formatRupiah(p.price);
+      document.getElementById('modal-product-original-price').textContent =
+        p.originalPrice && p.originalPrice > p.price ? formatRupiah(p.originalPrice) : '';
+      document.getElementById('modal-product-sold').textContent = `Terjual ${formatSold(p.sold)}`;
+      document.getElementById('modal-product-title').textContent = p.name;
+      document.getElementById('modal-product-rating').textContent = p.rating;
+      document.getElementById('modal-product-category').textContent = p.category;
+      document.getElementById('modal-product-desc').textContent = p.desc || 'Produk pilihan terbaik dengan kualitas terjamin.';
+
+      renderVariantButtons();
+      openModal('product-modal');
+    }
+
+    function renderVariantButtons() {
+      const container = document.getElementById('modal-product-variants');
+      const variants = selectedProduct?.variants?.length ? selectedProduct.variants : ['Standar'];
+      container.innerHTML = variants
+        .map((v) => {
+          const isSelected = v === selectedVariant;
+          return `
+            <button
+              onclick="selectVariant('${v.replace(/'/g, "\\'")}')"
+              class="px-3 py-1.5 rounded-xl text-xs font-semibold border transition ${
+                isSelected
+                  ? 'border-brand-red bg-brand-red/10 text-brand-red'
+                  : 'border-gray-200 bg-gray-50 text-gray-700 hover:bg-gray-100'
+              }"
+            >
+              ${v}
+            </button>
+          `;
+        })
+        .join('');
+    }
+
+    function selectVariant(variant) {
+      selectedVariant = variant;
+      renderVariantButtons();
+    }
+
+    function addToCartFromModal() {
+      if (!selectedProduct) return;
+      addItemToCart(selectedProduct, selectedVariant);
+      closeModal('product-modal');
+    }
+
+    function quickAddToCart(productId) {
+      const p = products.find((item) => item.id === productId);
+      if (!p) return;
+      const defaultVar = p.variants && p.variants.length > 0 ? p.variants[0] : 'Standar';
+      addItemToCart(p, defaultVar);
+    }
+
+    // ==================== KERANJANG BELANJA ====================
+    function addItemToCart(product, variant) {
+      const key = `${product.id}__${variant}`;
+      const existing = cart.find((item) => item.key === key);
+      if (existing) {
+        existing.qty += 1;
+      } else {
+        cart.push({
+          key,
+          id: product.id,
+          name: product.name,
+          price: product.price,
+          emoji: product.emoji || '🛍️',
+          variant,
+          qty: 1
+        });
+      }
+      saveCart();
+      updateCartUI();
+      showToast(`"${product.name}" ditambahkan`);
+    }
+
+    function updateCartQty(key, delta) {
+      const item = cart.find((i) => i.key === key);
+      if (!item) return;
+      item.qty += delta;
+      if (item.qty <= 0) {
+        cart = cart.filter((i) => i.key !== key);
+      }
+      saveCart();
+      updateCartUI();
+      renderCartModal();
+    }
+
+    function clearCart() {
+      cart = [];
+      saveCart();
+      updateCartUI();
+      renderCartModal();
+      showToast('Keranjang dikosongkan');
+    }
+
+    function updateCartUI() {
+      const totalQty = cart.reduce((sum, i) => sum + i.qty, 0);
+      const totalPrice = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+
+      document.getElementById('cart-badge-count').textContent = totalQty;
+      document.getElementById('cart-total-price').textContent = formatRupiah(totalPrice);
+      document.getElementById('cart-modal-total').textContent = formatRupiah(totalPrice);
+
+      const bar = document.getElementById('floating-cart-bar');
+      bar.classList.toggle('hidden', totalQty === 0);
+    }
+
+    function openCartModal() {
+      renderCartModal();
+      openModal('cart-modal');
+    }
+
+    function renderCartModal() {
+      const container = document.getElementById('cart-items-container');
+      if (cart.length === 0) {
+        container.innerHTML = `
+          <div class="py-10 text-center">
+            <p class="text-sm font-bold text-gray-600">Keranjang masih kosong</p>
+            <p class="text-xs text-gray-400 mt-1">Yuk pilih menu favoritmu dari katalog!</p>
+          </div>
+        `;
+        return;
+      }
+
+      container.innerHTML = cart
+        .map(
+          (item) => `
+            <div class="flex items-center gap-3 bg-gray-50 p-2.5 rounded-2xl border border-gray-100">
+              <div class="w-12 h-12 rounded-xl bg-white border border-gray-200 flex items-center justify-center text-2xl shrink-0">
+                ${item.emoji}
+              </div>
+              <div class="flex-1 min-w-0">
+                <p class="text-xs font-bold text-brand-dark truncate">${item.name}</p>
+                <p class="text-[11px] text-gray-500">Varian: ${item.variant}</p>
+                <p class="text-xs font-extrabold text-brand-red mt-0.5">${formatRupiah(item.price)}</p>
+              </div>
+              <div class="flex items-center gap-1.5 shrink-0">
+                <button
+                  onclick="updateCartQty('${item.key.replace(/'/g, "\\'")}', -1)"
+                  class="w-7 h-7 rounded-lg bg-white border border-gray-200 flex items-center justify-center font-bold text-gray-700 hover:bg-gray-100"
+                >-</button>
+                <span class="w-5 text-center text-xs font-bold">${item.qty}</span>
+                <button
+                  onclick="updateCartQty('${item.key.replace(/'/g, "\\'")}', 1)"
+                  class="w-7 h-7 rounded-lg bg-brand-red text-white flex items-center justify-center font-bold hover:bg-brand-redDark"
+                >+</button>
+              </div>
+            </div>
+          `
+        )
+        .join('');
+    }
+
+    function copyOrderSummary() {
+      if (cart.length === 0) return;
+      const lines = cart.map(
+        (i, idx) => `${idx + 1}. ${i.name} (${i.variant}) x${i.qty} = ${formatRupiah(i.price * i.qty)}`
+      );
+      const total = cart.reduce((sum, i) => sum + i.price * i.qty, 0);
+      const text = `Halo, saya mau pesan dari Kedai Nusantara:\n\n${lines.join('\n')}\n\nTotal: ${formatRupiah(total)}`;
+      copyTextToClipboard(text, 'Ringkasan pesanan disalin!');
+    }
+
+    // ==================== QR CODE KATALOG SUNGGUHAN ====================
+    function openQRModal() {
+      const input = document.getElementById('qr-url-input');
+      if (!input.value) {
+        input.value = window.location.href;
+      }
+      openModal('qr-modal');
+      setTimeout(() => generateQRCode(), 80);
+    }
+
+    function generateQRCode() {
+      const container = document.getElementById('qrcode-container');
+      const input = document.getElementById('qr-url-input');
+      const url = (input.value || window.location.href).trim();
+
+      document.getElementById('qr-url-preview').textContent = url;
+      container.innerHTML = '';
+
+      try {
+        qrCodeInstance = new QRCode(container, {
+          text: url,
+          width: 192,
+          height: 192,
+          colorDark: '#161823',
+          colorLight: '#ffffff',
+          correctLevel: QRCode.CorrectLevel.H
+        });
+      } catch (e) {
+        container.innerHTML = '<p class="text-xs text-red-500">Gagal membuat QR Code. Pastikan URL valid.</p>';
+      }
+    }
+
+    function downloadQRCode() {
+      const container = document.getElementById('qrcode-container');
+      const canvas = container.querySelector('canvas');
+      const img = container.querySelector('img');
+      let dataUrl = '';
+
+      if (canvas) {
+        dataUrl = canvas.toDataURL('image/png');
+      } else if (img && img.src) {
+        dataUrl = img.src;
+      }
+
+      if (!dataUrl) {
+        showToast('QR Code belum siap diunduh');
+        return;
+      }
+
+      const link = document.createElement('a');
+      link.download = 'QR-Katalog-Digital.png';
+      link.href = dataUrl;
+      document.body.appendChild(link);
+      link.click();
+      document.body.removeChild(link);
+      showToast('QR Code PNG berhasil diunduh!');
+    }
+
+    function copyQRLink() {
+      const url = document.getElementById('qr-url-input').value.trim() || window.location.href;
+      copyTextToClipboard(url, 'Link katalog berhasil disalin!');
+    }
+
+    // ==================== TAMBAH PRODUK BARU ====================
+    function openAddProductModal() {
+      openModal('add-product-modal');
+    }
+
+    function handleAddProduct(e) {
+      e.preventDefault();
+      const name = document.getElementById('new-name').value.trim();
+      const category = document.getElementById('new-category').value;
+      const emoji = document.getElementById('new-emoji').value.trim() || '🛍️';
+      const price = Number(document.getElementById('new-price').value);
+      const originalPrice = Number(document.getElementById('new-original-price').value) || 0;
+      const badge = document.getElementById('new-badge').value.trim();
+      const variantsRaw = document.getElementById('new-variants').value.trim();
+      const desc = document.getElementById('new-desc').value.trim();
+
+      const variants = variantsRaw
+        ? variantsRaw.split(',').map((v) => v.trim()).filter(Boolean)
+        : ['Original'];
+
+      const newProduct = {
+        id: Date.now(),
+        name,
+        category,
+        price,
+        originalPrice: originalPrice > price ? originalPrice : 0,
+        rating: 5.0,
+        sold: 1,
+        badge: badge || 'Baru',
+        emoji,
+        gradient: GRADIENTS[Math.floor(Math.random() * GRADIENTS.length)],
+        variants,
+        desc: desc || 'Menu baru spesial dari Kedai Nusantara.'
+      };
+
+      products.unshift(newProduct);
+      saveProducts();
+      activeCategory = 'Semua';
+      renderCategoryTabs();
+      renderProducts();
+      document.getElementById('add-product-form').reset();
+      document.getElementById('new-emoji').value = '🍜';
+      closeModal('add-product-modal');
+      showToast('Produk baru berhasil ditambahkan!');
+    }
+
+    // ==================== UTILITAS MODAL, CLIPBOARD, TOAST ====================
+    function openModal(id) {
+      const el = document.getElementById(id);
+      el.classList.remove('hidden');
+      el.classList.add('flex');
+      document.body.style.overflow = 'hidden';
+      lucide.createIcons();
+    }
+
+    function closeModal(id) {
+      const el = document.getElementById(id);
+      el.classList.add('hidden');
+      el.classList.remove('flex');
+      document.body.style.overflow = '';
+    }
+
+    function copyTextToClipboard(text, successMsg) {
+      const textarea = document.createElement('textarea');
+      textarea.value = text;
+      textarea.style.position = 'fixed';
+      textarea.style.opacity = '0';
+      document.body.appendChild(textarea);
+      textarea.select();
+      try {
+        document.execCommand('copy');
+        showToast(successMsg);
+      } catch (err) {
+        showToast('Gagal menyalin teks');
+      }
+      document.body.removeChild(textarea);
+    }
+
+    let toastTimer = null;
+    function showToast(msg) {
+      const toast = document.getElementById('toast');
+      document.getElementById('toast-message').textContent = msg;
+      toast.classList.remove('hidden');
+      clearTimeout(toastTimer);
+      toastTimer = setTimeout(() => {
+        toast.classList.add('hidden');
+      }, 2200);
+    }
+  </script>
+</body>
+</html>
